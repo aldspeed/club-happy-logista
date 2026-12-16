@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Search, UserPlus } from 'lucide-react';
-import { listCustomers } from '../services/firestoreService';
+import { listCustomers, subscribeToCustomers } from '../services/firestoreService';
 import type { Customer } from '../types';
 import { CustomerFormModal } from './CustomerFormModal';
 
@@ -15,6 +15,21 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  function extractErrorMessage(err: unknown): string {
+    let msg = 'Erro ao listar clientes.';
+    if (err instanceof Error) {
+      try {
+        const parsed = JSON.parse(err.message) as { error?: string };
+        msg = parsed.error?.includes('Missing or insufficient permissions')
+          ? 'Permissão insuficiente para listar os clientes. Verifique a conta Google conectada.'
+          : parsed.error || msg;
+      } catch {
+        msg = err.message || msg;
+      }
+    }
+    return msg;
+  }
+
   async function loadCustomers() {
     setLoading(true);
     setErrorMsg(null);
@@ -22,25 +37,26 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
       const items = await listCustomers();
       setCustomers(items);
     } catch (err) {
-      let msg = 'Erro ao listar clientes.';
-      if (err instanceof Error) {
-        try {
-          const parsed = JSON.parse(err.message) as { error?: string };
-          msg = parsed.error?.includes('Missing or insufficient permissions')
-            ? 'Permissão insuficiente para listar os clientes. Verifique a conta Google conectada.'
-            : parsed.error || msg;
-        } catch {
-          msg = err.message || msg;
-        }
-      }
-      setErrorMsg(msg);
+      setErrorMsg(extractErrorMessage(err));
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    void loadCustomers();
+    setLoading(true);
+    setErrorMsg(null);
+    const unsubscribe = subscribeToCustomers(
+      (items) => {
+        setCustomers(items);
+        setLoading(false);
+      },
+      (err) => {
+        setErrorMsg(extractErrorMessage(err));
+        setLoading(false);
+      }
+    );
+    return unsubscribe;
   }, []);
 
   const filtered = customers.filter((c) => {

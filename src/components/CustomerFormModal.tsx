@@ -92,7 +92,7 @@ export function CustomerFormModal({
         });
         onSaved(created);
       } else if (customer) {
-        const updated = await updateCustomerDetails(customer.codigo, {
+        const updated = await updateCustomerDetails(customer, {
           nome: cleanNome,
           cpf,
           telefone,

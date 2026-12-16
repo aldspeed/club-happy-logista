@@ -5,6 +5,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -12,6 +13,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { generateSalt, hashPassword } from '../crypto';
@@ -495,6 +497,11 @@ function mapDocToCustomer(
     }
   }
 
+  const rawCreatedAt =
+    data.createdAt ?? data.created_at ?? data.dataCadastro ?? data.data_cadastro ?? data.timestamp ?? null;
+  const rawUpdatedAt =
+    data.updatedAt ?? data.updated_at ?? rawCreatedAt ?? null;
+
   return {
     id,
     codigo,
@@ -507,11 +514,42 @@ function mapDocToCustomer(
     dataNascimento,
     observacoes,
     ownerId: typeof data.ownerId === 'string' ? data.ownerId : '',
-    createdAt: (data.createdAt as Customer['createdAt']) ?? null,
-    updatedAt: (data.updatedAt as Customer['updatedAt']) ?? null,
+    createdAt: (rawCreatedAt as Customer['createdAt']) ?? null,
+    updatedAt: (rawUpdatedAt as Customer['updatedAt']) ?? null,
     sourceCollection,
     extraFields,
   };
+}
+
+function getTimestampMillis(ts: unknown): number {
+  if (!ts) return 0;
+  if (typeof ts === 'number' && Number.isFinite(ts)) return ts;
+  if (typeof ts === 'string') {
+    const parsed = Date.parse(ts);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  if (typeof ts === 'object') {
+    if ('toMillis' in ts && typeof (ts as { toMillis?: unknown }).toMillis === 'function') {
+      try {
+        return (ts as { toMillis: () => number }).toMillis();
+      } catch {
+        return 0;
+      }
+    }
+    if ('seconds' in ts && typeof (ts as { seconds?: unknown }).seconds === 'number') {
+      return (ts as { seconds: number }).seconds * 1000;
+    }
+  }
+  return 0;
+}
+
+function sortCustomersNewestFirst(items: Customer[]): Customer[] {
+  return [...items].sort((a, b) => {
+    const ta = Math.max(getTimestampMillis(a.updatedAt), getTimestampMillis(a.createdAt));
+    const tb = Math.max(getTimestampMillis(b.updatedAt), getTimestampMillis(b.createdAt));
+    if (tb !== ta) return tb - ta;
+    return a.codigo.localeCompare(b.codigo);
+  });
 }
 
 const LEGACY_ADMIN_COLLECTIONS = ['clientes', 'cadastros', 'clients', 'fidelidade', 'usuarios', 'users'] as const;
@@ -570,8 +608,8 @@ async function findCustomerInCollection(
 
   try {
     const fallbackQuery = admin
-      ? query(colRef, limit(100))
-      : query(colRef, where('ownerId', '==', uid), limit(100));
+      ? query(colRef, limit(500))
+      : query(colRef, where('ownerId', '==', uid), limit(500));
     const fallbackSnap = await getDocs(fallbackQuery);
     const targetNorm = normalizeCustomerCode(rawCode);
     const targetLower = trimmed.toLowerCase();
@@ -580,7 +618,7 @@ async function findCustomerInCollection(
       const matchesPrimary =
         normalizeCustomerCode(mapped.codigo) === targetNorm ||
         normalizeCustomerCode(mapped.id) === targetNorm ||
-        mapped.cpf.replace(/\D/g, '') === trimmed.replace(/\D/g, '') && trimmed.replace(/\D/g, '').length >= 6;
+        (mapped.cpf.replace(/\D/g, '') === trimmed.replace(/\D/g, '') && trimmed.replace(/\D/g, '').length >= 6);
       const matchesExtra = mapped.extraFields?.some(
         (f) => f.value.trim().toLowerCase() === targetLower || normalizeCustomerCode(f.value) === targetNorm
       );
@@ -618,6 +656,61 @@ export async function getCustomerByCode(code: string): Promise<Customer | null> 
   }
 }
 
+export function subscribeToCustomers(
+  onData: (items: Customer[]) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe {
+  const uid = requireUid();
+  const admin = isTokenAdminEmail();
+  const collectionsToWatch: string[] = admin
+    ? ['customers', ...LEGACY_ADMIN_COLLECTIONS]
+    : ['customers', 'clientes'];
+
+  const bucketByCollection = new Map<string, Customer[]>();
+  const unsubscribes: Unsubscribe[] = [];
+
+  const emitMerged = () => {
+    const merged: Customer[] = [];
+    for (const col of collectionsToWatch) {
+      const colItems = bucketByCollection.get(col);
+      if (colItems) {
+        merged.push(...colItems);
+      }
+    }
+    onData(sortCustomersNewestFirst(merged));
+  };
+
+  for (const colName of collectionsToWatch) {
+    const ref = collection(db, colName);
+    const q = admin ? query(ref, limit(500)) : query(ref, where('ownerId', '==', uid), limit(500));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        bucketByCollection.set(
+          colName,
+          snapshot.docs.map((d) => mapDocToCustomer(d.id, d.data() as Record<string, unknown>, colName))
+        );
+        emitMerged();
+      },
+      (err) => {
+        if (colName === 'customers') {
+          onError?.(err);
+        } else {
+          bucketByCollection.set(colName, []);
+          emitMerged();
+        }
+      }
+    );
+    unsubscribes.push(unsub);
+  }
+
+  return () => {
+    for (const unsub of unsubscribes) {
+      unsub();
+    }
+  };
+}
+
 export async function listCustomers(): Promise<Customer[]> {
   const uid = requireUid();
   const path = 'customers';
@@ -625,8 +718,8 @@ export async function listCustomers(): Promise<Customer[]> {
   try {
     const customersRef = collection(db, 'customers');
     const customersQuery = admin
-      ? query(customersRef, limit(50))
-      : query(customersRef, where('ownerId', '==', uid), limit(50));
+      ? query(customersRef, limit(500))
+      : query(customersRef, where('ownerId', '==', uid), limit(500));
     const customersSnap = await getDocs(customersQuery);
     const items = customersSnap.docs.map((d) =>
       mapDocToCustomer(d.id, d.data() as Record<string, unknown>, 'customers')
@@ -636,7 +729,7 @@ export async function listCustomers(): Promise<Customer[]> {
     for (const colName of extraCollections) {
       try {
         const ref = collection(db, colName);
-        const q = admin ? query(ref, limit(50)) : query(ref, where('ownerId', '==', uid), limit(50));
+        const q = admin ? query(ref, limit(500)) : query(ref, where('ownerId', '==', uid), limit(500));
         const snap = await getDocs(q);
         for (const d of snap.docs) {
           if (!items.some((item) => item.id === d.id && item.sourceCollection === colName)) {
@@ -648,11 +741,7 @@ export async function listCustomers(): Promise<Customer[]> {
       }
     }
 
-    return items.sort((a, b) => {
-      const ta = a.updatedAt?.toMillis?.() ?? 0;
-      const tb = b.updatedAt?.toMillis?.() ?? 0;
-      return tb - ta;
-    });
+    return sortCustomersNewestFirst(items);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -707,15 +796,22 @@ export async function createCustomer(input: CustomerInput): Promise<Customer> {
 }
 
 export async function updateCustomerDetails(
-  codigo: string,
+  codigoOrCustomer: string | Customer,
   updates: Omit<CustomerInput, 'codigo' | 'pontuacao'>
 ): Promise<Customer> {
   requireUid();
-  const normalizedCode = normalizeCustomerCode(codigo);
-  const path = `customers/${normalizedCode}`;
+  const targetCollection =
+    typeof codigoOrCustomer === 'string'
+      ? 'customers'
+      : codigoOrCustomer.sourceCollection || 'customers';
+  const targetId =
+    typeof codigoOrCustomer === 'string'
+      ? normalizeCustomerCode(codigoOrCustomer)
+      : codigoOrCustomer.id;
+  const path = `${targetCollection}/${targetId}`;
 
   try {
-    const docRef = doc(db, 'customers', normalizedCode);
+    const docRef = doc(db, targetCollection, targetId);
     await updateDoc(docRef, {
       nome: sanitizeString(updates.nome, SCHEMA_LIMITS.customer.nomeMax),
       cpf: sanitizeString(updates.cpf, SCHEMA_LIMITS.customer.cpfMax),
@@ -730,10 +826,11 @@ export async function updateCustomerDetails(
       updatedAt: serverTimestamp(),
     });
     const updated = await getDoc(docRef);
-    return {
-      id: updated.id,
-      ...(updated.data() as Omit<Customer, 'id'>),
-    };
+    return mapDocToCustomer(
+      updated.id,
+      (updated.data() as Record<string, unknown>) ?? {},
+      targetCollection
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -758,6 +855,42 @@ export async function adjustCustomerPoints(params: {
   }
   if (safeDelta === 0) {
     throw new Error('Informe uma quantidade de pontos diferente de zero.');
+  }
+
+  const targetCollection = params.customer.sourceCollection || 'customers';
+  const targetId = params.customer.id || normalizedCode;
+  const isStrictPortalDoc = targetCollection === 'customers' && targetId === normalizedCode;
+
+  if (!isStrictPortalDoc) {
+    const path = `${targetCollection}/${targetId}`;
+    try {
+      const targetRef = doc(db, targetCollection, targetId);
+      const snap = await getDoc(targetRef);
+      const rawData = (snap.data() as Record<string, unknown> | undefined) ?? {};
+      const payload: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if ('happyCoins' in rawData) {
+        payload.happyCoins = newBalance;
+      } else if ('pontuacao' in rawData) {
+        payload.pontuacao = newBalance;
+      } else if ('pontos' in rawData) {
+        payload.pontos = newBalance;
+      } else if ('points' in rawData) {
+        payload.points = newBalance;
+      } else {
+        payload.happyCoins = newBalance;
+      }
+      await updateDoc(targetRef, payload);
+      const updated = await getDoc(targetRef);
+      return mapDocToCustomer(
+        updated.id,
+        (updated.data() as Record<string, unknown>) ?? {},
+        targetCollection
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
   }
 
   const path = `customers/${normalizedCode}/pointsHistory`;
@@ -791,6 +924,7 @@ export async function adjustCustomerPoints(params: {
     return {
       id: updated.id,
       ...(updated.data() as Omit<Customer, 'id'>),
+      sourceCollection: 'customers',
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
