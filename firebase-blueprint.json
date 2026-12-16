@@ -225,6 +225,42 @@
         "$ref": "#/entities/PointsEntry"
       },
       "description": "Histórico auditável de créditos e resgates de pontuação do cliente."
+    },
+    "/clientes/{clienteId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção legada opcional de clientes para compatibilidade de leitura pelo administrador."
+    },
+    "/cadastros/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção legada opcional de cadastros para compatibilidade de leitura pelo administrador."
+    },
+    "/clients/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção legada opcional de clients para compatibilidade de leitura pelo administrador."
+    },
+    "/fidelidade/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção legada opcional de fidelidade para compatibilidade de leitura pelo administrador."
+    },
+    "/usuarios/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção legada opcional de usuarios para compatibilidade de leitura pelo administrador."
+    },
+    "/users/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção legada opcional de users para compatibilidade de leitura pelo administrador."
     }
   }
 }

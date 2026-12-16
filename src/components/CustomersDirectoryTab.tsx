@@ -22,7 +22,18 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
       const items = await listCustomers();
       setCustomers(items);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao listar clientes.');
+      let msg = 'Erro ao listar clientes.';
+      if (err instanceof Error) {
+        try {
+          const parsed = JSON.parse(err.message) as { error?: string };
+          msg = parsed.error?.includes('Missing or insufficient permissions')
+            ? 'Permissão insuficiente para listar os clientes. Verifique a conta Google conectada.'
+            : parsed.error || msg;
+        } catch {
+          msg = err.message || msg;
+        }
+      }
+      setErrorMsg(msg);
     } finally {
       setLoading(false);
     }
@@ -37,9 +48,11 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
     if (!q) return true;
     return (
       c.codigo.toLowerCase().includes(q) ||
+      c.id.toLowerCase().includes(q) ||
       c.nome.toLowerCase().includes(q) ||
       c.cpf.toLowerCase().includes(q) ||
-      c.telefone.toLowerCase().includes(q)
+      c.telefone.toLowerCase().includes(q) ||
+      (c.extraFields?.some((f) => f.value.toLowerCase().includes(q)) ?? false)
     );
   });
 
@@ -137,18 +150,40 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
             </thead>
             <tbody className="divide-y divide-slate-200 text-sm">
               {filtered.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-3 px-4 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                <tr key={`${item.sourceCollection ?? 'customers'}-${item.id}`} className="hover:bg-slate-50 transition-colors">
+                  <td className="py-3 px-4 font-mono font-semibold text-slate-900 whitespace-nowrap align-top">
                     {item.codigo}
                   </td>
-                  <td className="py-3 px-4 font-medium text-slate-900">{item.nome}</td>
-                  <td className="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">
+                  <td className="py-3 px-4 align-top">
+                    <div className="font-medium text-slate-900">{item.nome}</div>
+                    {(() => {
+                      const visibleExtra = (item.extraFields ?? []).filter(
+                        (f) => f.key.toLowerCase() !== 'uid'
+                      );
+                      if (visibleExtra.length === 0) return null;
+                      return (
+                        <div className="mt-1 text-xs text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5">
+                          {visibleExtra.map((f, idx) => (
+                            <span key={f.key}>
+                              {idx > 0 && (
+                                <span className="mr-2 text-slate-300" aria-hidden="true">
+                                  ·
+                                </span>
+                              )}
+                              {f.key}: <span className="text-slate-700 font-mono">{f.value}</span>
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </td>
+                  <td className="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap align-top">
                     {item.telefone || '—'}
                   </td>
-                  <td className="py-3 px-4 font-mono font-semibold text-slate-900 text-right whitespace-nowrap">
+                  <td className="py-3 px-4 font-mono font-semibold text-slate-900 text-right whitespace-nowrap align-top">
                     {item.pontuacao.toLocaleString('pt-BR')}
                   </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                  <td className="py-3 px-4 text-right whitespace-nowrap align-top">
                     <button
                       type="button"
                       onClick={() => onSelectCustomerCode(item.codigo)}

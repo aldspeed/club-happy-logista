@@ -35,6 +35,8 @@ export interface Customer {
   ownerId: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
+  sourceCollection?: string;
+  extraFields?: Array<{ key: string; value: string }>;
 }
 
 export interface CustomerInput {

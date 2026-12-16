@@ -138,7 +138,7 @@ service cloud.firestore {
 
     match /customers/{customerId} {
       allow get: if isVerifiedUser() && isValidId(customerId) && (isAdmin() || resource == null || existing().ownerId == request.auth.uid);
-      allow list: if isVerifiedUser() && (isTokenAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isTokenAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
 
       allow create: if isVerifiedUser() &&
         isValidId(customerId) &&
@@ -188,6 +188,42 @@ service cloud.firestore {
 
         allow update, delete: if false;
       }
+    }
+
+    match /clientes/{clienteId} {
+      allow get: if isVerifiedUser() && isValidId(clienteId) && (isTokenAdmin() || resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isTokenAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /cadastros/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (isTokenAdmin() || resource == null);
+      allow list: if isTokenAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /clients/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (isTokenAdmin() || resource == null);
+      allow list: if isTokenAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /fidelidade/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (isTokenAdmin() || resource == null);
+      allow list: if isTokenAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /usuarios/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (isTokenAdmin() || resource == null);
+      allow list: if isTokenAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /users/{docId} {
+      allow get: if isVerifiedUser() && isValidId(docId) && (isTokenAdmin() || resource == null);
+      allow list: if isTokenAdmin();
+      allow create, update, delete: if false;
     }
   }
 }

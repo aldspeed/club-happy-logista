@@ -10,7 +10,6 @@ import type { Customer, OperatorSession, PointsEntry } from '../types';
 import {
   normalizeCustomerCode,
   SCHEMA_LIMITS,
-  validateCustomerCode,
 } from '../validation';
 import { CustomerFormModal } from './CustomerFormModal';
 
@@ -18,6 +17,19 @@ interface CustomerLookupTabProps {
   session: OperatorSession;
   preselectedCode?: string | null;
   onClearPreselectedCode?: () => void;
+}
+
+function formatErrorMessage(err: unknown, fallback: string): string {
+  if (!(err instanceof Error)) return fallback;
+  try {
+    const parsed = JSON.parse(err.message) as { error?: string };
+    if (parsed.error?.includes('Missing or insufficient permissions')) {
+      return 'Permissão insuficiente para consultar este cadastro. Verifique a conta Google conectada.';
+    }
+    return parsed.error || fallback;
+  } catch {
+    return err.message || fallback;
+  }
 }
 
 function formatTimestamp(ts?: { toDate: () => Date } | null): string {
@@ -65,22 +77,22 @@ export function CustomerLookupTab({
     setShowPointsForm(false);
     setHistory([]);
 
-    const codeError = validateCustomerCode(rawCode);
-    if (codeError) {
-      setErrorMsg(codeError);
+    const trimmed = rawCode.trim();
+    if (!trimmed || trimmed.length > 128) {
+      setErrorMsg('Informe um código de cadastro válido para consultar.');
       return;
     }
 
     const normalized = normalizeCustomerCode(rawCode);
-    setCodeInput(normalized);
+    setCodeInput(trimmed.toUpperCase());
     setSearching(true);
     setSearchedCode(normalized);
 
     try {
-      const found = await getCustomerByCode(normalized);
+      const found = await getCustomerByCode(trimmed);
       setCustomer(found);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao consultar código.');
+      setErrorMsg(formatErrorMessage(err, 'Erro ao consultar código.'));
       setCustomer(null);
     } finally {
       setSearching(false);
@@ -106,10 +118,10 @@ export function CustomerLookupTab({
     if (nextState) {
       setLoadingHistory(true);
       try {
-        const entries = await listPointsHistory(customer.codigo);
+        const entries = await listPointsHistory(customer.id, customer.sourceCollection);
         setHistory(entries);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar histórico.');
+        setErrorMsg(formatErrorMessage(err, 'Erro ao carregar histórico.'));
       } finally {
         setLoadingHistory(false);
       }
@@ -143,11 +155,11 @@ export function CustomerLookupTab({
       setPointsReason('');
       setShowPointsForm(false);
       if (showCadastro) {
-        const entries = await listPointsHistory(updated.codigo);
+        const entries = await listPointsHistory(updated.id, updated.sourceCollection);
         setHistory(entries);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao atualizar pontuação.');
+      setErrorMsg(formatErrorMessage(err, 'Erro ao atualizar pontuação.'));
     } finally {
       setSavingPoints(false);
     }
@@ -496,6 +508,15 @@ export function CustomerLookupTab({
                     {customer.observacoes || 'Sem observações registradas.'}
                   </dd>
                 </div>
+
+                {customer.extraFields &&
+                  customer.extraFields.length > 0 &&
+                  customer.extraFields.map((field) => (
+                    <div key={field.key}>
+                      <dt className="text-xs font-medium text-slate-500">{field.key}</dt>
+                      <dd className="mt-1 text-sm text-slate-800 break-words">{field.value}</dd>
+                    </div>
+                  ))}
               </dl>
 
               <div className="border-t border-slate-200 pt-6 space-y-3">

@@ -172,18 +172,447 @@ export async function deleteAccessAccount(accountId: string): Promise<void> {
   }
 }
 
+function isTokenAdminEmail(): boolean {
+  return auth.currentUser?.email === 'aldspeed@gmail.com' && auth.currentUser?.emailVerified === true;
+}
+
+function normalizeFieldKey(key: string): string {
+  return key
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function formatAnyValue(val: unknown): string {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string') return val.trim();
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (typeof val === 'object' && 'toDate' in val && typeof (val as { toDate?: unknown }).toDate === 'function') {
+    try {
+      return (val as { toDate: () => Date }).toDate().toLocaleString('pt-BR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      });
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function flattenEntries(
+  data: Record<string, unknown>,
+  prefix = ''
+): Array<{ rawKey: string; normKey: string; value: unknown }> {
+  const result: Array<{ rawKey: string; normKey: string; value: unknown }> = [];
+  for (const [k, v] of Object.entries(data)) {
+    const label = prefix ? `${prefix}.${k}` : k;
+    if (
+      v !== null &&
+      typeof v === 'object' &&
+      !Array.isArray(v) &&
+      !('toDate' in v)
+    ) {
+      result.push(...flattenEntries(v as Record<string, unknown>, label));
+    } else {
+      result.push({
+        rawKey: label,
+        normKey: normalizeFieldKey(k),
+        value: v,
+      });
+    }
+  }
+  return result;
+}
+
+function pickString(
+  entries: Array<{ rawKey: string; normKey: string; value: unknown }>,
+  candidates: string[],
+  usedKeys: Set<string>
+): string {
+  for (const candidate of candidates) {
+    const match = entries.find((e) => e.normKey === candidate);
+    if (match) {
+      const str = formatAnyValue(match.value);
+      if (str) {
+        usedKeys.add(match.rawKey);
+        return str;
+      }
+    }
+  }
+  return '';
+}
+
+function pickNumber(
+  entries: Array<{ rawKey: string; normKey: string; value: unknown }>,
+  candidates: string[],
+  usedKeys: Set<string>
+): number {
+  for (const candidate of candidates) {
+    const match = entries.find((e) => e.normKey === candidate);
+    if (match) {
+      if (typeof match.value === 'number' && Number.isFinite(match.value)) {
+        usedKeys.add(match.rawKey);
+        return Math.max(0, Math.trunc(match.value));
+      }
+      if (typeof match.value === 'string' && match.value.trim() !== '') {
+        const parsed = Number(match.value.trim().replace(',', '.'));
+        if (Number.isFinite(parsed)) {
+          usedKeys.add(match.rawKey);
+          return Math.max(0, Math.trunc(parsed));
+        }
+      }
+    }
+  }
+  return 0;
+}
+
+function pickStringBySubstring(
+  entries: Array<{ rawKey: string; normKey: string; value: unknown }>,
+  substrings: string[],
+  excludedNormKeys: string[],
+  usedKeys: Set<string>
+): string {
+  for (const sub of substrings) {
+    const match = entries.find(
+      (e) =>
+        !usedKeys.has(e.rawKey) &&
+        !excludedNormKeys.some((ex) => e.normKey.includes(ex)) &&
+        e.normKey.includes(sub)
+    );
+    if (match) {
+      const str = formatAnyValue(match.value);
+      if (str) {
+        usedKeys.add(match.rawKey);
+        return str;
+      }
+    }
+  }
+  return '';
+}
+
+function pickNumberBySubstring(
+  entries: Array<{ rawKey: string; normKey: string; value: unknown }>,
+  substrings: string[],
+  usedKeys: Set<string>
+): number {
+  for (const sub of substrings) {
+    const match = entries.find((e) => !usedKeys.has(e.rawKey) && e.normKey.includes(sub));
+    if (match) {
+      if (typeof match.value === 'number' && Number.isFinite(match.value)) {
+        usedKeys.add(match.rawKey);
+        return Math.max(0, Math.trunc(match.value));
+      }
+      if (typeof match.value === 'string' && match.value.trim() !== '') {
+        const parsed = Number(match.value.trim().replace(',', '.'));
+        if (Number.isFinite(parsed)) {
+          usedKeys.add(match.rawKey);
+          return Math.max(0, Math.trunc(parsed));
+        }
+      }
+    }
+  }
+  return 0;
+}
+
+function mapDocToCustomer(
+  id: string,
+  data: Record<string, unknown>,
+  sourceCollection: string
+): Customer {
+  const entries = flattenEntries(data);
+  const usedKeys = new Set<string>(['ownerId', 'createdAt', 'updatedAt']);
+
+  const codigo =
+    pickString(
+      entries,
+      [
+        'codigo',
+        'registrationnumber',
+        'registration_number',
+        'regnumber',
+        'codigocadastro',
+        'codigodecadastro',
+        'codigocliente',
+        'codigodocliente',
+        'codigounico',
+        'codigofidelidade',
+        'codcadastro',
+        'codcliente',
+        'cod',
+        'code',
+        'customercode',
+        'customernumber',
+        'clientcode',
+        'registrationcode',
+        'registration',
+        'loyaltycode',
+        'cardcode',
+        'membercode',
+        'membernumber',
+        'referralcode',
+        'matricula',
+        'numerocadastro',
+        'numcadastro',
+        'numerocliente',
+        'numerodocliente',
+        'numerocartao',
+        'cartao',
+        'idcadastro',
+        'idcliente',
+        'customerid',
+        'clientid',
+        'memberid',
+        'fidelidadeid',
+        'shortcode',
+        'shortid',
+        'pin',
+        'chave',
+        'tag',
+        'identificador',
+      ],
+      usedKeys
+    ) ||
+    pickStringBySubstring(
+      entries,
+      ['cod', 'code', 'registration', 'matri', 'cartao', 'card', 'fidelidade', 'identific'],
+      ['owner', 'salt', 'password', 'postal', 'cep', 'zip', 'created', 'updated'],
+      usedKeys
+    ) ||
+    id;
+
+  let nome = pickString(
+    entries,
+    [
+      'nome',
+      'nomecompleto',
+      'nomecliente',
+      'nomedocliente',
+      'nomesocial',
+      'nomefantasia',
+      'fullname',
+      'displayname',
+      'name',
+      'cliente',
+      'customername',
+      'clientname',
+      'razaosocial',
+      'titular',
+      'responsavel',
+      'apelido',
+      'usuario',
+      'username',
+    ],
+    usedKeys
+  );
+
+  if (!nome) {
+    const first = pickString(entries, ['primeironome', 'firstname'], usedKeys);
+    const last = pickString(entries, ['sobrenome', 'lastname'], usedKeys);
+    nome = [first, last].filter(Boolean).join(' ').trim();
+  }
+
+  if (!nome) {
+    nome = pickStringBySubstring(
+      entries,
+      ['nome', 'name', 'cliente', 'titular', 'apelido'],
+      ['username', 'owner', 'file', 'store', 'loja'],
+      usedKeys
+    );
+  }
+
+  const pontuacao =
+    pickNumber(
+      entries,
+      [
+        'pontuacao',
+        'happycoins',
+        'coins',
+        'moedas',
+        'pontos',
+        'points',
+        'saldo',
+        'saldopontos',
+        'totalpontos',
+        'totaldepontos',
+        'pontuacaoatual',
+        'qtdpontos',
+        'score',
+        'balance',
+        'cashback',
+        'credito',
+        'creditos',
+        'fidelidade',
+      ],
+      usedKeys
+    ) || pickNumberBySubstring(entries, ['pont', 'point', 'coin', 'moeda', 'saldo', 'score'], usedKeys);
+
+  const cpf = pickString(entries, ['cpf', 'cpfcnpj', 'documento', 'doc', 'cnpj', 'rg'], usedKeys);
+  const telefone = pickString(
+    entries,
+    ['telefone', 'tel', 'celular', 'cel', 'whatsapp', 'fone', 'phone', 'phonenumber', 'contato'],
+    usedKeys
+  );
+  const email = pickString(entries, ['email', 'mail', 'correioeletronico'], usedKeys);
+
+  let endereco = pickString(
+    entries,
+    ['endereco', 'address', 'logradouro', 'residencia'],
+    usedKeys
+  );
+  if (!endereco) {
+    const rua = pickString(entries, ['rua', 'street', 'avenida'], usedKeys);
+    const numero = pickString(entries, ['numero', 'num'], usedKeys);
+    const bairro = pickString(entries, ['bairro'], usedKeys);
+    const cidade = pickString(entries, ['cidade', 'city'], usedKeys);
+    const uf = pickString(entries, ['estado', 'uf', 'state'], usedKeys);
+    const cep = pickString(entries, ['cep', 'zipcode'], usedKeys);
+    endereco = [rua, numero, bairro, cidade, uf, cep].filter(Boolean).join(', ');
+  }
+
+  const dataNascimento = pickString(
+    entries,
+    ['datanascimento', 'nascimento', 'dtnascimento', 'birthdate', 'dob', 'aniversario'],
+    usedKeys
+  );
+
+  const observacoes = pickString(
+    entries,
+    ['observacoes', 'observacao', 'obs', 'notes', 'note', 'descricao', 'comentarios'],
+    usedKeys
+  );
+
+  const extraFields: Array<{ key: string; value: string }> = [];
+  for (const entry of entries) {
+    if (usedKeys.has(entry.rawKey)) continue;
+    if (entry.normKey === 'salt' || entry.normKey === 'passwordhash') continue;
+    const formatted = Array.isArray(entry.value)
+      ? entry.value.map((item) => formatAnyValue(item)).filter(Boolean).join(', ')
+      : formatAnyValue(entry.value);
+    if (formatted) {
+      extraFields.push({ key: entry.rawKey, value: formatted });
+    }
+  }
+
+  return {
+    id,
+    codigo,
+    nome: nome || 'Sem nome',
+    pontuacao,
+    cpf,
+    telefone,
+    email,
+    endereco,
+    dataNascimento,
+    observacoes,
+    ownerId: typeof data.ownerId === 'string' ? data.ownerId : '',
+    createdAt: (data.createdAt as Customer['createdAt']) ?? null,
+    updatedAt: (data.updatedAt as Customer['updatedAt']) ?? null,
+    sourceCollection,
+    extraFields,
+  };
+}
+
+const LEGACY_ADMIN_COLLECTIONS = ['clientes', 'cadastros', 'clients', 'fidelidade', 'usuarios', 'users'] as const;
+
+async function findCustomerInCollection(
+  collectionName: string,
+  rawCode: string,
+  normalizedCode: string,
+  uid: string
+): Promise<Customer | null> {
+  const trimmed = rawCode.trim();
+  const candidateIds = Array.from(
+    new Set([normalizedCode, trimmed, trimmed.toLowerCase(), trimmed.toUpperCase()])
+  ).filter(Boolean);
+
+  for (const candidateId of candidateIds) {
+    if (candidateId.includes('/')) continue;
+    try {
+      const snap = await getDoc(doc(db, collectionName, candidateId));
+      if (snap.exists()) {
+        return mapDocToCustomer(snap.id, snap.data() as Record<string, unknown>, collectionName);
+      }
+    } catch {
+      // Ignore collection permission errors on optional legacy collections
+    }
+  }
+
+  const colRef = collection(db, collectionName);
+  const admin = isTokenAdminEmail();
+  const codeFields = [
+    'codigo',
+    'registrationNumber',
+    'registration_number',
+    'code',
+    'codigoCadastro',
+    'codigo_cadastro',
+    'codigoCliente',
+    'cod',
+  ];
+  for (const fieldName of codeFields) {
+    for (const candidateVal of candidateIds) {
+      try {
+        const q = admin
+          ? query(colRef, where(fieldName, '==', candidateVal), limit(1))
+          : query(colRef, where('ownerId', '==', uid), where(fieldName, '==', candidateVal), limit(1));
+        const res = await getDocs(q);
+        if (!res.empty) {
+          const d = res.docs[0];
+          return mapDocToCustomer(d.id, d.data() as Record<string, unknown>, collectionName);
+        }
+      } catch {
+        // Continue checking fallback scan
+      }
+    }
+  }
+
+  try {
+    const fallbackQuery = admin
+      ? query(colRef, limit(100))
+      : query(colRef, where('ownerId', '==', uid), limit(100));
+    const fallbackSnap = await getDocs(fallbackQuery);
+    const targetNorm = normalizeCustomerCode(rawCode);
+    const targetLower = trimmed.toLowerCase();
+    for (const d of fallbackSnap.docs) {
+      const mapped = mapDocToCustomer(d.id, d.data() as Record<string, unknown>, collectionName);
+      const matchesPrimary =
+        normalizeCustomerCode(mapped.codigo) === targetNorm ||
+        normalizeCustomerCode(mapped.id) === targetNorm ||
+        mapped.cpf.replace(/\D/g, '') === trimmed.replace(/\D/g, '') && trimmed.replace(/\D/g, '').length >= 6;
+      const matchesExtra = mapped.extraFields?.some(
+        (f) => f.value.trim().toLowerCase() === targetLower || normalizeCustomerCode(f.value) === targetNorm
+      );
+      if (matchesPrimary || matchesExtra) {
+        return mapped;
+      }
+    }
+  } catch {
+    // Ignore optional collection scan errors
+  }
+
+  return null;
+}
+
 export async function getCustomerByCode(code: string): Promise<Customer | null> {
-  requireUid();
+  const uid = requireUid();
   const normalizedCode = normalizeCustomerCode(code);
   if (!normalizedCode) return null;
   const path = `customers/${normalizedCode}`;
   try {
-    const snap = await getDoc(doc(db, 'customers', normalizedCode));
-    if (!snap.exists()) return null;
-    return {
-      id: snap.id,
-      ...(snap.data() as Omit<Customer, 'id'>),
-    };
+    const foundInCustomers = await findCustomerInCollection('customers', code, normalizedCode, uid);
+    if (foundInCustomers) return foundInCustomers;
+
+    const collectionsToCheck = isTokenAdminEmail()
+      ? LEGACY_ADMIN_COLLECTIONS
+      : (['clientes'] as const);
+    for (const col of collectionsToCheck) {
+      const found = await findCustomerInCollection(col, code, normalizedCode, uid);
+      if (found) return found;
+    }
+
+    return null;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
@@ -192,20 +621,38 @@ export async function getCustomerByCode(code: string): Promise<Customer | null> 
 export async function listCustomers(): Promise<Customer[]> {
   const uid = requireUid();
   const path = 'customers';
+  const admin = isTokenAdminEmail();
   try {
-    const colRef = collection(db, path);
-    const q = query(colRef, where('ownerId', '==', uid), limit(50));
-    const snapshot = await getDocs(q);
-    return snapshot.docs
-      .map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<Customer, 'id'>),
-      }))
-      .sort((a, b) => {
-        const ta = a.updatedAt?.toMillis() ?? 0;
-        const tb = b.updatedAt?.toMillis() ?? 0;
-        return tb - ta;
-      });
+    const customersRef = collection(db, 'customers');
+    const customersQuery = admin
+      ? query(customersRef, limit(50))
+      : query(customersRef, where('ownerId', '==', uid), limit(50));
+    const customersSnap = await getDocs(customersQuery);
+    const items = customersSnap.docs.map((d) =>
+      mapDocToCustomer(d.id, d.data() as Record<string, unknown>, 'customers')
+    );
+
+    const extraCollections = admin ? LEGACY_ADMIN_COLLECTIONS : (['clientes'] as const);
+    for (const colName of extraCollections) {
+      try {
+        const ref = collection(db, colName);
+        const q = admin ? query(ref, limit(50)) : query(ref, where('ownerId', '==', uid), limit(50));
+        const snap = await getDocs(q);
+        for (const d of snap.docs) {
+          if (!items.some((item) => item.id === d.id && item.sourceCollection === colName)) {
+            items.push(mapDocToCustomer(d.id, d.data() as Record<string, unknown>, colName));
+          }
+        }
+      } catch {
+        // Ignore optional collection errors
+      }
+    }
+
+    return items.sort((a, b) => {
+      const ta = a.updatedAt?.toMillis?.() ?? 0;
+      const tb = b.updatedAt?.toMillis?.() ?? 0;
+      return tb - ta;
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -350,13 +797,22 @@ export async function adjustCustomerPoints(params: {
   }
 }
 
-export async function listPointsHistory(customerCode: string): Promise<PointsEntry[]> {
+export async function listPointsHistory(
+  customerIdOrCode: string,
+  sourceCollection?: string
+): Promise<PointsEntry[]> {
   requireUid();
-  const normalizedCode = normalizeCustomerCode(customerCode);
-  const path = `customers/${normalizedCode}/pointsHistory`;
+  if (sourceCollection && sourceCollection !== 'customers') {
+    return [];
+  }
+  const cleanId = customerIdOrCode.trim();
+  if (!cleanId || cleanId.includes('/')) {
+    return [];
+  }
+  const path = `customers/${cleanId}/pointsHistory`;
   try {
     const q = query(
-      collection(db, 'customers', normalizedCode, 'pointsHistory'),
+      collection(db, 'customers', cleanId, 'pointsHistory'),
       orderBy('createdAt', 'desc'),
       limit(20)
     );
