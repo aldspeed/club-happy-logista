@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isTokenAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'aldspeed@gmail.com';
+    }
+
+    function isAdmin() {
+      return isTokenAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAccessAccount(data) {
+      return data.keys().hasAll([
+        'username', 'displayName', 'role', 'salt', 'passwordHash',
+        'active', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'username', 'displayName', 'role', 'salt', 'passwordHash',
+        'active', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.username is string && data.username.size() >= 2 && data.username.size() <= 32 && data.username.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+      data.role in ['loja', 'master'] &&
+      data.salt is string && data.salt.size() >= 16 && data.salt.size() <= 64 && data.salt.matches('^[a-f0-9]+$') &&
+      data.passwordHash is string && data.passwordHash.size() == 64 && data.passwordHash.matches('^[a-f0-9]+$') &&
+      data.active is bool &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data, customerId) {
+      return data.keys().hasAll([
+        'codigo', 'nome', 'pontuacao', 'cpf', 'telefone', 'email',
+        'endereco', 'dataNascimento', 'observacoes', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'codigo', 'nome', 'pontuacao', 'cpf', 'telefone', 'email',
+        'endereco', 'dataNascimento', 'observacoes', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.codigo is string && data.codigo.size() >= 2 && data.codigo.size() <= 32 && data.codigo.matches('^[A-Z0-9_\\-]+$') &&
+      data.codigo == customerId &&
+      data.nome is string && data.nome.size() >= 2 && data.nome.size() <= 120 &&
+      data.pontuacao is int && data.pontuacao >= 0 && data.pontuacao <= 10000000 &&
+      data.cpf is string && data.cpf.size() <= 20 &&
+      data.telefone is string && data.telefone.size() <= 24 &&
+      data.email is string && data.email.size() <= 120 &&
+      data.endereco is string && data.endereco.size() <= 240 &&
+      data.dataNascimento is string && data.dataNascimento.size() <= 20 &&
+      data.observacoes is string && data.observacoes.size() <= 500 &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPointsEntry(data, customerId) {
+      return data.keys().hasAll([
+        'customerId', 'delta', 'newBalance', 'reason',
+        'operatorUsername', 'operatorRole', 'ownerId', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'customerId', 'delta', 'newBalance', 'reason',
+        'operatorUsername', 'operatorRole', 'ownerId', 'createdAt'
+      ]) &&
+      data.customerId is string && data.customerId.size() >= 2 && data.customerId.size() <= 32 && data.customerId.matches('^[A-Z0-9_\\-]+$') &&
+      data.customerId == customerId &&
+      data.delta is int && data.delta >= -1000000 && data.delta <= 1000000 && data.delta != 0 &&
+      data.newBalance is int && data.newBalance >= 0 && data.newBalance <= 10000000 &&
+      data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 160 &&
+      data.operatorUsername is string && data.operatorUsername.size() >= 2 && data.operatorUsername.size() <= 32 && data.operatorUsername.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.operatorRole in ['loja', 'master'] &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.createdAt is timestamp;
+    }
+
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isTokenAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /accessAccounts/{accountId} {
+      allow get: if isVerifiedUser() && isValidId(accountId) && (isAdmin() || resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isTokenAdmin() || existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidAccessAccount(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().username == accountId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidAccessAccount(incoming()) &&
+        (isAdmin() || existing().ownerId == request.auth.uid) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().username == existing().username &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['salt', 'passwordHash', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'salt', 'passwordHash', 'active', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(accountId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    match /customers/{customerId} {
+      allow get: if isVerifiedUser() && isValidId(customerId) && (isAdmin() || resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isVerifiedUser() && (isTokenAdmin() || existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomer(incoming(), customerId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(customerId) &&
+        isValidCustomer(incoming(), customerId) &&
+        (isAdmin() || existing().ownerId == request.auth.uid) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().codigo == existing().codigo &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['pontuacao', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'cpf', 'telefone', 'email', 'endereco', 'dataNascimento', 'observacoes', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nome', 'pontuacao', 'cpf', 'telefone', 'email', 'endereco', 'dataNascimento', 'observacoes', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(customerId) && (isAdmin() || existing().ownerId == request.auth.uid);
+
+      match /pointsHistory/{entryId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(customerId) &&
+          isValidId(entryId) &&
+          exists(/databases/$(database)/documents/customers/$(customerId)) &&
+          (isAdmin() || get(/databases/$(database)/documents/customers/$(customerId)).data.ownerId == request.auth.uid);
+
+        allow list: if isVerifiedUser() &&
+          isValidId(customerId) &&
+          exists(/databases/$(database)/documents/customers/$(customerId)) &&
+          (isAdmin() || get(/databases/$(database)/documents/customers/$(customerId)).data.ownerId == request.auth.uid);
+
+        allow create: if isVerifiedUser() &&
+          isValidId(customerId) &&
+          isValidId(entryId) &&
+          isValidPointsEntry(incoming(), customerId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/customers/$(customerId)) &&
+          (isAdmin() || get(/databases/$(database)/documents/customers/$(customerId)).data.ownerId == request.auth.uid) &&
+          getAfter(/databases/$(database)/documents/customers/$(customerId)).data.pontuacao == incoming().newBalance &&
+          getAfter(/databases/$(database)/documents/customers/$(customerId)).data.updatedAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

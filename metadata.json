@@ -1,0 +1,6 @@
+{
+  "name": "Portal de Fidelidade e Cadastros",
+  "description": "Sistema de consulta de pontuação e cadastro de clientes com acesso Loja e Master.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

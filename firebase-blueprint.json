@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "AccessAccount": {
+      "title": "AccessAccount",
+      "description": "Conta de acesso operacional (Loja ou Master) protegida por hash SHA-256 com salt.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Identificador único de usuário para acesso Loja ou Master."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Nome da loja ou operador responsável."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["loja", "master"],
+          "description": "Nível de acesso operacional."
+        },
+        "salt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$",
+          "description": "Salt criptográfico em hexadecimal."
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$",
+          "description": "Hash SHA-256 da senha com salt."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica se o acesso está ativo."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "UID do usuário Firebase criador do registro."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "displayName",
+        "role",
+        "salt",
+        "passwordHash",
+        "active",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Cadastro completo de cliente indexado pelo código de cadastro.",
+      "type": "object",
+      "properties": {
+        "codigo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$",
+          "description": "Código único de cadastro do cliente."
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nome completo do cliente."
+        },
+        "pontuacao": {
+          "type": "integer",
+          "description": "Saldo atual de pontos do cliente."
+        },
+        "cpf": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "CPF ou CNPJ do cliente."
+        },
+        "telefone": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Telefone ou WhatsApp de contato."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "E-mail do cliente."
+        },
+        "endereco": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Endereço completo."
+        },
+        "dataNascimento": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Data de nascimento."
+        },
+        "observacoes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Observações internas do cadastro."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "UID do usuário Firebase responsável."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "codigo",
+        "nome",
+        "pontuacao",
+        "cpf",
+        "telefone",
+        "email",
+        "endereco",
+        "dataNascimento",
+        "observacoes",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PointsEntry": {
+      "title": "PointsEntry",
+      "description": "Registro histórico de movimentação de pontuação de um cliente.",
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_-]+$"
+        },
+        "delta": {
+          "type": "integer"
+        },
+        "newBalance": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "operatorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "operatorRole": {
+          "type": "string",
+          "enum": ["loja", "master"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "customerId",
+        "delta",
+        "newBalance",
+        "reason",
+        "operatorUsername",
+        "operatorRole",
+        "ownerId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/accessAccounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/AccessAccount"
+      },
+      "description": "Credenciais operacionais (Loja e Master) associadas ao usuário autenticado."
+    },
+    "/customers/{customerId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Cadastro e pontuação de clientes indexados pelo código de cadastro."
+    },
+    "/customers/{customerId}/pointsHistory/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/PointsEntry"
+      },
+      "description": "Histórico auditável de créditos e resgates de pontuação do cliente."
+    }
+  }
+}
