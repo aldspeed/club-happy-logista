@@ -260,7 +260,91 @@
       "schema": {
         "$ref": "#/entities/Customer"
       },
-      "description": "Coleção legada opcional de users para compatibilidade de leitura pelo administrador."
+      "description": "Coleção legada opcional de users para compatibilidade com o aplicativo do cliente."
+    },
+    "/profiles/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de perfis para compatibilidade com o aplicativo do cliente."
+    },
+    "/members/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de members para compatibilidade com o aplicativo do cliente."
+    },
+    "/membros/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de membros para compatibilidade com o aplicativo do cliente."
+    },
+    "/participantes/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de participantes para compatibilidade com o aplicativo do cliente."
+    },
+    "/registrations/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de registrations para compatibilidade com o aplicativo do cliente."
+    },
+    "/loyaltyUsers/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de loyaltyUsers para compatibilidade com o aplicativo do cliente."
+    },
+    "/loyalty_users/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de loyalty_users para compatibilidade com o aplicativo do cliente."
+    },
+    "/accounts/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional de accounts para compatibilidade com o aplicativo do cliente."
+    },
+    "/happy/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional happy para compatibilidade com o aplicativo do cliente."
+    },
+    "/happyCoins/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional happyCoins para compatibilidade com o aplicativo do cliente."
+    },
+    "/happy_coins/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional happy_coins para compatibilidade com o aplicativo do cliente."
+    },
+    "/registros/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional registros para compatibilidade com o aplicativo do cliente."
+    },
+    "/contas/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional contas para compatibilidade com o aplicativo do cliente."
+    },
+    "/pessoas/{docId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Coleção opcional pessoas para compatibilidade com o aplicativo do cliente."
     }
   }
 }

@@ -102,30 +102,37 @@ service cloud.firestore {
       data.createdAt is timestamp;
     }
 
+    function isValidExternalDocId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && !id.matches('.*/.*');
+    }
+
     function isValidExternalCustomerDoc(data) {
       return data.keys().size() >= 1 &&
-        data.keys().size() <= 35 &&
-        !data.keys().hasAny(['isAdmin', 'admin', 'superAdmin']) &&
-        (!('role' in data) || data.role in ['customer', 'cliente', 'user']) &&
-        (!('uid' in data) || (data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$'))) &&
-        (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
-        (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 64)) &&
-        (!('happyCoins' in data) || (data.happyCoins is number && data.happyCoins >= 0 && data.happyCoins <= 10000000)) &&
-        (!('pontuacao' in data) || (data.pontuacao is number && data.pontuacao >= 0 && data.pontuacao <= 10000000)) &&
-        (!('pontos' in data) || (data.pontos is number && data.pontos >= 0 && data.pontos <= 10000000)) &&
-        (!('points' in data) || (data.points is number && data.points >= 0 && data.points <= 10000000)) &&
-        (!('nome' in data) || (data.nome is string && data.nome.size() <= 120)) &&
-        (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
-        (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 120)) &&
-        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
-        (!('telefone' in data) || (data.telefone is string && data.telefone.size() <= 32)) &&
-        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
-        (!('cpf' in data) || (data.cpf is string && data.cpf.size() <= 24)) &&
-        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
-        (!('endereco' in data) || (data.endereco is string && data.endereco.size() <= 240)) &&
-        (!('address' in data) || (data.address is string && data.address.size() <= 240)) &&
-        (!('dataNascimento' in data) || (data.dataNascimento is string && data.dataNascimento.size() <= 32)) &&
-        (!('observacoes' in data) || (data.observacoes is string && data.observacoes.size() <= 500));
+        data.keys().size() <= 80 &&
+        (!('isAdmin' in data) || data.isAdmin == false) &&
+        (!('admin' in data) || data.admin == false) &&
+        (!('superAdmin' in data) || data.superAdmin == false) &&
+        (!('role' in data) || !(data.role in ['admin', 'master', 'superadmin', 'superAdmin', 'ADMIN', 'MASTER'])) &&
+        (!('uid' in data) || data.uid == null || (data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128)) &&
+        (!('userId' in data) || data.userId == null || (data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128)) &&
+        (!('ownerId' in data) || data.ownerId == null || (data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128)) &&
+        (!('registrationNumber' in data) || data.registrationNumber == null || (data.registrationNumber is string && data.registrationNumber.size() <= 64)) &&
+        (!('happyCoins' in data) || data.happyCoins == null || (data.happyCoins is number && data.happyCoins >= 0 && data.happyCoins <= 10000000)) &&
+        (!('pontuacao' in data) || data.pontuacao == null || (data.pontuacao is number && data.pontuacao >= 0 && data.pontuacao <= 10000000)) &&
+        (!('pontos' in data) || data.pontos == null || (data.pontos is number && data.pontos >= 0 && data.pontos <= 10000000)) &&
+        (!('points' in data) || data.points == null || (data.points is number && data.points >= 0 && data.points <= 10000000)) &&
+        (!('nome' in data) || data.nome == null || (data.nome is string && data.nome.size() <= 200)) &&
+        (!('name' in data) || data.name == null || (data.name is string && data.name.size() <= 200)) &&
+        (!('fullName' in data) || data.fullName == null || (data.fullName is string && data.fullName.size() <= 200)) &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 200)) &&
+        (!('telefone' in data) || data.telefone == null || (data.telefone is string && data.telefone.size() <= 64)) &&
+        (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 64)) &&
+        (!('cpf' in data) || data.cpf == null || (data.cpf is string && data.cpf.size() <= 32)) &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160)) &&
+        (!('endereco' in data) || data.endereco == null || (data.endereco is string && data.endereco.size() <= 300)) &&
+        (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 300)) &&
+        (!('dataNascimento' in data) || data.dataNascimento == null || (data.dataNascimento is string && data.dataNascimento.size() <= 64)) &&
+        (!('observacoes' in data) || data.observacoes == null || (data.observacoes is string && data.observacoes.size() <= 500));
     }
 
     function isExternalDocOwner(docId) {
@@ -133,6 +140,7 @@ service cloud.firestore {
         request.auth.uid == docId ||
         (resource != null && (
           ('uid' in existing() && existing().uid == request.auth.uid) ||
+          ('userId' in existing() && existing().userId == request.auth.uid) ||
           ('ownerId' in existing() && existing().ownerId == request.auth.uid)
         ))
       );
@@ -142,7 +150,16 @@ service cloud.firestore {
       return isSignedIn() && (
         request.auth.uid == docId ||
         ('uid' in incoming() && incoming().uid == request.auth.uid) ||
+        ('userId' in incoming() && incoming().userId == request.auth.uid) ||
         ('ownerId' in incoming() && incoming().ownerId == request.auth.uid)
+      );
+    }
+
+    function isExternalListOwner() {
+      return isSignedIn() && (
+        ('uid' in existing() && existing().uid == request.auth.uid) ||
+        ('userId' in existing() && existing().userId == request.auth.uid) ||
+        ('ownerId' in existing() && existing().ownerId == request.auth.uid)
       );
     }
 
@@ -181,29 +198,28 @@ service cloud.firestore {
     }
 
     match /customers/{customerId} {
-      allow get: if isSignedIn() && isValidId(customerId) && (isTokenAdmin() || isAdmin() || resource == null || isExternalDocOwner(customerId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (
-        ('ownerId' in existing() && existing().ownerId == request.auth.uid) ||
-        ('uid' in existing() && existing().uid == request.auth.uid)
-      ));
+      allow get: if isSignedIn() && isValidExternalDocId(customerId) && (isTokenAdmin() || isAdmin() || resource == null || isExternalDocOwner(customerId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
 
-      allow create: if isValidId(customerId) && (
+      allow create: if isValidExternalDocId(customerId) && (
         (
           isVerifiedUser() &&
+          isValidId(customerId) &&
           isValidCustomer(incoming(), customerId) &&
           incoming().ownerId == request.auth.uid &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time
         ) ||
         (
-          isExternalDocCreator(customerId) &&
+          (isTokenAdmin() || isExternalDocCreator(customerId)) &&
           isValidExternalCustomerDoc(incoming())
         )
       );
 
-      allow update: if isValidId(customerId) && (
+      allow update: if isValidExternalDocId(customerId) && (
         (
           isVerifiedUser() &&
+          isValidId(customerId) &&
           isValidCustomer(incoming(), customerId) &&
           (isAdmin() || existing().ownerId == request.auth.uid) &&
           incoming().ownerId == existing().ownerId &&
@@ -254,50 +270,168 @@ service cloud.firestore {
     }
 
     match /clientes/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (('uid' in existing() && existing().uid == request.auth.uid) || ('ownerId' in existing() && existing().ownerId == request.auth.uid)));
-      allow create: if isValidId(docId) && isExternalDocCreator(docId) && isValidExternalCustomerDoc(incoming());
-      allow update: if isValidId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
       allow delete: if false;
     }
 
     match /cadastros/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (('uid' in existing() && existing().uid == request.auth.uid) || ('ownerId' in existing() && existing().ownerId == request.auth.uid)));
-      allow create: if isValidId(docId) && isExternalDocCreator(docId) && isValidExternalCustomerDoc(incoming());
-      allow update: if isValidId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
       allow delete: if false;
     }
 
     match /clients/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (('uid' in existing() && existing().uid == request.auth.uid) || ('ownerId' in existing() && existing().ownerId == request.auth.uid)));
-      allow create: if isValidId(docId) && isExternalDocCreator(docId) && isValidExternalCustomerDoc(incoming());
-      allow update: if isValidId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
       allow delete: if false;
     }
 
     match /fidelidade/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (('uid' in existing() && existing().uid == request.auth.uid) || ('ownerId' in existing() && existing().ownerId == request.auth.uid)));
-      allow create: if isValidId(docId) && isExternalDocCreator(docId) && isValidExternalCustomerDoc(incoming());
-      allow update: if isValidId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
       allow delete: if false;
     }
 
     match /usuarios/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (('uid' in existing() && existing().uid == request.auth.uid) || ('ownerId' in existing() && existing().ownerId == request.auth.uid)));
-      allow create: if isValidId(docId) && isExternalDocCreator(docId) && isValidExternalCustomerDoc(incoming());
-      allow update: if isValidId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
       allow delete: if false;
     }
 
     match /users/{docId} {
-      allow get: if isSignedIn() && isValidId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
-      allow list: if isTokenAdmin() || (isSignedIn() && (('uid' in existing() && existing().uid == request.auth.uid) || ('ownerId' in existing() && existing().ownerId == request.auth.uid)));
-      allow create: if isValidId(docId) && isExternalDocCreator(docId) && isValidExternalCustomerDoc(incoming());
-      allow update: if isValidId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+
+      match /{subcol}/{subId} {
+        allow get, list: if isSignedIn() && isValidExternalDocId(docId) && isValidExternalDocId(subId) && (isTokenAdmin() || request.auth.uid == docId);
+        allow create, update: if isSignedIn() && isValidExternalDocId(docId) && isValidExternalDocId(subId) && (isTokenAdmin() || request.auth.uid == docId) && isValidExternalCustomerDoc(incoming());
+        allow delete: if false;
+      }
+    }
+
+    match /profiles/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /members/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /membros/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /participantes/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /registrations/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /loyaltyUsers/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /loyalty_users/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /accounts/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /happy/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /happyCoins/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /happy_coins/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /registros/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /contas/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
+      allow delete: if false;
+    }
+
+    match /pessoas/{docId} {
+      allow get: if isSignedIn() && isValidExternalDocId(docId) && (isTokenAdmin() || resource == null || isExternalDocOwner(docId));
+      allow list: if isTokenAdmin() || isExternalListOwner();
+      allow create: if isValidExternalDocId(docId) && (isTokenAdmin() || isExternalDocCreator(docId)) && isValidExternalCustomerDoc(incoming());
+      allow update: if isValidExternalDocId(docId) && isValidExternalCustomerDoc(incoming()) && (isTokenAdmin() || isExternalDocOwner(docId)) && (!('uid' in existing()) || incoming().uid == existing().uid);
       allow delete: if false;
     }
   }

@@ -3,7 +3,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -13,6 +15,9 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Query,
+  type QuerySnapshot,
+  type DocumentData,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
@@ -174,8 +179,20 @@ export async function deleteAccessAccount(accountId: string): Promise<void> {
   }
 }
 
-function isTokenAdminEmail(): boolean {
+export function isTokenAdminEmail(): boolean {
   return auth.currentUser?.email === 'aldspeed@gmail.com' && auth.currentUser?.emailVerified === true;
+}
+
+async function fetchQueryFresh(q: Query<DocumentData>): Promise<QuerySnapshot<DocumentData>> {
+  try {
+    return await getDocsFromServer(q);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.toLowerCase() : '';
+    if (msg.includes('offline') || msg.includes('unavailable')) {
+      return await getDocs(q);
+    }
+    throw err;
+  }
 }
 
 function normalizeFieldKey(key: string): string {
@@ -552,7 +569,28 @@ function sortCustomersNewestFirst(items: Customer[]): Customer[] {
   });
 }
 
-const LEGACY_ADMIN_COLLECTIONS = ['clientes', 'cadastros', 'clients', 'fidelidade', 'usuarios', 'users'] as const;
+const LEGACY_ADMIN_COLLECTIONS = [
+  'clientes',
+  'cadastros',
+  'clients',
+  'fidelidade',
+  'usuarios',
+  'users',
+  'profiles',
+  'members',
+  'membros',
+  'participantes',
+  'registrations',
+  'loyaltyUsers',
+  'loyalty_users',
+  'accounts',
+  'happy',
+  'happyCoins',
+  'happy_coins',
+  'registros',
+  'contas',
+  'pessoas',
+] as const;
 
 async function findCustomerInCollection(
   collectionName: string,
@@ -568,7 +606,13 @@ async function findCustomerInCollection(
   for (const candidateId of candidateIds) {
     if (candidateId.includes('/')) continue;
     try {
-      const snap = await getDoc(doc(db, collectionName, candidateId));
+      const ref = doc(db, collectionName, candidateId);
+      let snap;
+      try {
+        snap = await getDocFromServer(ref);
+      } catch {
+        snap = await getDoc(ref);
+      }
       if (snap.exists()) {
         return mapDocToCustomer(snap.id, snap.data() as Record<string, unknown>, collectionName);
       }
@@ -595,7 +639,7 @@ async function findCustomerInCollection(
         const q = admin
           ? query(colRef, where(fieldName, '==', candidateVal), limit(1))
           : query(colRef, where('ownerId', '==', uid), where(fieldName, '==', candidateVal), limit(1));
-        const res = await getDocs(q);
+        const res = await fetchQueryFresh(q);
         if (!res.empty) {
           const d = res.docs[0];
           return mapDocToCustomer(d.id, d.data() as Record<string, unknown>, collectionName);
@@ -608,9 +652,9 @@ async function findCustomerInCollection(
 
   try {
     const fallbackQuery = admin
-      ? query(colRef, limit(500))
-      : query(colRef, where('ownerId', '==', uid), limit(500));
-    const fallbackSnap = await getDocs(fallbackQuery);
+      ? query(colRef, limit(1000))
+      : query(colRef, where('ownerId', '==', uid), limit(1000));
+    const fallbackSnap = await fetchQueryFresh(fallbackQuery);
     const targetNorm = normalizeCustomerCode(rawCode);
     const targetLower = trimmed.toLowerCase();
     for (const d of fallbackSnap.docs) {
@@ -682,7 +726,7 @@ export function subscribeToCustomers(
 
   for (const colName of collectionsToWatch) {
     const ref = collection(db, colName);
-    const q = admin ? query(ref, limit(500)) : query(ref, where('ownerId', '==', uid), limit(500));
+    const q = admin ? query(ref, limit(1000)) : query(ref, where('ownerId', '==', uid), limit(1000));
     const unsub = onSnapshot(
       q,
       (snapshot) => {
@@ -718,9 +762,9 @@ export async function listCustomers(): Promise<Customer[]> {
   try {
     const customersRef = collection(db, 'customers');
     const customersQuery = admin
-      ? query(customersRef, limit(500))
-      : query(customersRef, where('ownerId', '==', uid), limit(500));
-    const customersSnap = await getDocs(customersQuery);
+      ? query(customersRef, limit(1000))
+      : query(customersRef, where('ownerId', '==', uid), limit(1000));
+    const customersSnap = await fetchQueryFresh(customersQuery);
     const items = customersSnap.docs.map((d) =>
       mapDocToCustomer(d.id, d.data() as Record<string, unknown>, 'customers')
     );
@@ -729,8 +773,8 @@ export async function listCustomers(): Promise<Customer[]> {
     for (const colName of extraCollections) {
       try {
         const ref = collection(db, colName);
-        const q = admin ? query(ref, limit(500)) : query(ref, where('ownerId', '==', uid), limit(500));
-        const snap = await getDocs(q);
+        const q = admin ? query(ref, limit(1000)) : query(ref, where('ownerId', '==', uid), limit(1000));
+        const snap = await fetchQueryFresh(q);
         for (const d of snap.docs) {
           if (!items.some((item) => item.id === d.id && item.sourceCollection === colName)) {
             items.push(mapDocToCustomer(d.id, d.data() as Record<string, unknown>, colName));

@@ -201,36 +201,85 @@ export function InitialAccessTab({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between px-4 py-10 sm:px-6">
-      <div className="w-full max-w-5xl mx-auto flex items-center justify-between border-b border-slate-200 pb-4">
-        <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-          Portal de Fidelidade
-        </span>
+    <div className="min-h-screen w-full bg-logo-canvas flex flex-col justify-between">
+      <header className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between border-b border-white/15 bg-[#041D56]/85 backdrop-blur-md">
+        <div className="inline-flex items-center gap-3">
+          <img
+            src="/assets/aistudio/Happy_shop_db9d0c11.jpg"
+            alt="Logo Happy Shop"
+            className="w-9 h-9 rounded-full object-cover ring-2 ring-amber-400 shadow-sm shrink-0"
+          />
+          <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+            Happy Shop
+          </span>
+        </div>
+
         {firebaseUser && (
-          <div className="flex items-center gap-4 text-xs text-slate-500">
-            <span className="truncate max-w-[220px]">{firebaseUser.email}</span>
-            <span aria-hidden="true">·</span>
+          <div className="flex items-center gap-3 text-xs text-slate-200">
+            <span className="truncate max-w-[240px]">{firebaseUser.email}</span>
+            <span className="text-slate-500" aria-hidden="true">
+              ·
+            </span>
             <button
               type="button"
               onClick={handleGoogleSignOut}
-              className="text-slate-700 font-medium hover:text-slate-900 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+              className="text-amber-300 font-semibold hover:text-amber-200 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               Trocar conta Google
             </button>
           </div>
         )}
-      </div>
+      </header>
 
-      <main className="w-full max-w-md mx-auto my-auto py-8">
-        <div className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-6">
-          {!authReady ? (
-            <div className="space-y-4 animate-pulse">
-              <div className="h-6 w-48 bg-slate-200 rounded" />
-              <div className="h-4 w-full bg-slate-100 rounded" />
-              <div className="h-10 w-full bg-slate-200 rounded" />
-              <div className="h-10 w-full bg-slate-200 rounded" />
+      <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-8 flex items-center">
+        <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-6 text-white">
+            <div className="flex items-center gap-4 sm:gap-5">
+              <img
+                src="/assets/aistudio/Happy_shop_db9d0c11.jpg"
+                alt="Happy Shop"
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover ring-4 ring-amber-400 shadow-xl shrink-0"
+              />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">
+                  Gestão de Clientes e Pontos
+                </p>
+                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                  Happy Shop Fidelidade
+                </h1>
+              </div>
             </div>
-          ) : !firebaseUser ? (
+
+            <p className="text-base text-slate-200 leading-relaxed max-w-xl">
+              Consulte clientes pelo código de cadastro, acompanhe dados completos e faça a inclusão ou remoção de moedas Happy em tempo real.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-white/15 text-sm">
+              <div>
+                <div className="font-semibold text-amber-300">Consulta rápida</div>
+                <p className="text-xs text-slate-300 mt-0.5">Busca direta por código do cliente</p>
+              </div>
+              <div>
+                <div className="font-semibold text-amber-300">Moedas Happy</div>
+                <p className="text-xs text-slate-300 mt-0.5">Inclusão e remoção com histórico</p>
+              </div>
+              <div>
+                <div className="font-semibold text-amber-300">Perfis Loja e Master</div>
+                <p className="text-xs text-slate-300 mt-0.5">Controle de operadores e cadastros</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 w-full max-w-lg mx-auto lg:ml-auto">
+            <div className="bg-white border border-white/20 rounded-lg p-6 sm:p-8 space-y-6 shadow-xl">
+              {!authReady ? (
+                <div className="space-y-4 animate-pulse">
+                  <div className="h-6 w-48 bg-slate-200 rounded" />
+                  <div className="h-4 w-full bg-slate-100 rounded" />
+                  <div className="h-10 w-full bg-slate-200 rounded" />
+                  <div className="h-10 w-full bg-slate-200 rounded" />
+                </div>
+              ) : !firebaseUser ? (
             <div className="space-y-5">
               <div className="space-y-2">
                 <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
@@ -574,10 +623,12 @@ export function InitialAccessTab({
               )}
             </div>
           )}
+            </div>
+          </div>
         </div>
       </main>
 
-      <footer className="w-full max-w-5xl mx-auto pt-4 text-center text-xs text-slate-400">
+      <footer className="w-full px-4 sm:px-8 lg:px-10 py-4 border-t border-white/10 text-center text-xs text-slate-300/80">
         Acesso restrito a operadores autorizados
       </footer>
     </div>

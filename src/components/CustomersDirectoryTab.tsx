@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Search, UserPlus } from 'lucide-react';
-import { listCustomers, subscribeToCustomers } from '../services/firestoreService';
+import { auth } from '../firebase';
+import {
+  isTokenAdminEmail,
+  listCustomers,
+  subscribeToCustomers,
+} from '../services/firestoreService';
 import type { Customer } from '../types';
 import { CustomerFormModal } from './CustomerFormModal';
 
@@ -118,6 +123,16 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
           className="w-full min-h-[42px] pl-10 pr-4 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700"
         />
       </div>
+
+      {!isTokenAdminEmail() && (
+        <div
+          role="status"
+          className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3.5 py-2.5"
+        >
+          Conta Google conectada ({auth.currentUser?.email || 'não identificada'}) não é a conta principal
+          (aldspeed@gmail.com); apenas cadastros vinculados a essa conta serão listados.
+        </div>
+      )}
 
       {errorMsg && (
         <div

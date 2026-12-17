@@ -409,6 +409,7 @@ export function CustomerLookupTab({
                   </h2>
                   <p className="text-xs text-slate-500">
                     Atualizado em {formatTimestamp(customer.updatedAt)}
+                    {customer.sourceCollection ? ` · Coleção: ${customer.sourceCollection}` : ''}
                   </p>
                 </div>
 
