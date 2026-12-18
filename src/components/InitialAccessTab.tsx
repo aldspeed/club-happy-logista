@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Lock, LogIn, ShieldCheck, Store, User, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogIn, Maximize2, Minimize2, ShieldCheck, Store, User, UserPlus } from 'lucide-react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
@@ -15,6 +15,8 @@ interface InitialAccessTabProps {
   authReady: boolean;
   firebaseUser: FirebaseUser | null;
   onLoginSuccess: (session: OperatorSession) => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 function formatErrorMessage(err: unknown, fallback: string): string {
@@ -34,6 +36,8 @@ export function InitialAccessTab({
   authReady,
   firebaseUser,
   onLoginSuccess,
+  isFullscreen = false,
+  onToggleFullscreen,
 }: InitialAccessTabProps) {
   const [selectedRole, setSelectedRole] = useState<AccessRole>('loja');
   const [masterAction, setMasterAction] = useState<'acessar' | 'cadastrar'>('acessar');
@@ -201,60 +205,84 @@ export function InitialAccessTab({
   }
 
   return (
-    <div className="min-h-screen w-full bg-logo-canvas flex flex-col justify-between">
-      <header className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between border-b border-white/15 bg-[#041D56]/85 backdrop-blur-md">
-        <div className="inline-flex items-center gap-3">
-          <img
-            src="/assets/aistudio/Happy_shop_db9d0c11.jpg"
-            alt="Logo Happy Shop"
-            className="w-9 h-9 rounded-full object-cover ring-2 ring-amber-400 shadow-sm shrink-0"
-          />
-          <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
-            Happy Shop
-          </span>
-        </div>
-
-        {firebaseUser && (
-          <div className="flex items-center gap-3 text-xs text-slate-200">
-            <span className="truncate max-w-[240px]">{firebaseUser.email}</span>
-            <span className="text-slate-500" aria-hidden="true">
-              ·
+    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-logo-canvas flex flex-col justify-between">
+      <header className="w-full bg-[#041D56]/85 backdrop-blur-md border-b border-white/15">
+        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2.5 shrink-0">
+            <img
+              src="/assets/aistudio/Happy_shop_db9d0c11.jpg"
+              alt="Logo Happy Shop"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-amber-400 shadow-sm shrink-0"
+            />
+            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
+              Happy Shop
             </span>
-            <button
-              type="button"
-              onClick={handleGoogleSignOut}
-              className="text-amber-300 font-semibold hover:text-amber-200 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Trocar conta Google
-            </button>
           </div>
-        )}
+
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {firebaseUser && (
+              <div className="flex items-center gap-2 text-xs text-slate-200 min-w-0">
+                <span className="hidden sm:inline truncate max-w-[180px] md:max-w-[240px]">
+                  {firebaseUser.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleGoogleSignOut}
+                  className="text-amber-300 font-semibold hover:text-amber-200 underline-offset-4 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Trocar conta Google
+                </button>
+              </div>
+            )}
+
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+                className="min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {isFullscreen ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">Sair da tela cheia</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">Tela cheia</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
       </header>
 
-      <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-8 flex items-center">
-        <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6 text-white">
-            <div className="flex items-center gap-4 sm:gap-5">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex items-center min-w-0">
+        <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+          <div className="lg:col-span-6 space-y-4 sm:space-y-5 text-white min-w-0">
+            <div className="flex items-center gap-4">
               <img
                 src="/assets/aistudio/Happy_shop_db9d0c11.jpg"
                 alt="Happy Shop"
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover ring-4 ring-amber-400 shadow-xl shrink-0"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover ring-4 ring-amber-400 shadow-xl shrink-0"
               />
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">
+              <div className="min-w-0">
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-amber-300">
                   Gestão de Clientes e Pontos
                 </p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white">
                   Happy Shop Fidelidade
                 </h1>
               </div>
             </div>
 
-            <p className="text-base text-slate-200 leading-relaxed max-w-xl">
+            <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
               Consulte clientes pelo código de cadastro, acompanhe dados completos e faça a inclusão ou remoção de moedas Happy em tempo real.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-white/15 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-2 border-t border-white/15 text-sm">
               <div>
                 <div className="font-semibold text-amber-300">Consulta rápida</div>
                 <p className="text-xs text-slate-300 mt-0.5">Busca direta por código do cliente</p>
@@ -270,8 +298,8 @@ export function InitialAccessTab({
             </div>
           </div>
 
-          <div className="lg:col-span-6 w-full max-w-lg mx-auto lg:ml-auto">
-            <div className="bg-white border border-white/20 rounded-lg p-6 sm:p-8 space-y-6 shadow-xl">
+          <div className="lg:col-span-6 w-full max-w-lg mx-auto lg:ml-auto min-w-0">
+            <div className="bg-white border border-white/20 rounded-lg p-5 sm:p-6 space-y-4 shadow-xl">
               {!authReady ? (
                 <div className="space-y-4 animate-pulse">
                   <div className="h-6 w-48 bg-slate-200 rounded" />

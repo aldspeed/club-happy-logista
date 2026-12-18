@@ -193,8 +193,8 @@ export function HappyCoinsTab({ session }: HappyCoinsTabProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-      <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6 flex flex-col space-y-5">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch min-w-0">
+      <section className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-4 sm:p-6 flex flex-col space-y-4 min-w-0">
         <div className="space-y-1">
           <h1 className="font-display text-xl font-bold tracking-tight text-slate-900">
             Moedas Happy
@@ -205,7 +205,7 @@ export function HappyCoinsTab({ session }: HappyCoinsTabProps) {
         </div>
 
         <form onSubmit={handleDirectCodeSearch} className="flex gap-2">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search
               className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -227,7 +227,7 @@ export function HappyCoinsTab({ session }: HappyCoinsTabProps) {
           </button>
         </form>
 
-        <div className="flex-1 min-h-[260px] max-h-[480px] overflow-y-auto border border-slate-200 rounded-md divide-y divide-slate-200">
+        <div className="flex-1 min-h-[180px] max-h-[calc(100dvh-310px)] overflow-y-auto border border-slate-200 rounded-md divide-y divide-slate-200">
           {loadingList ? (
             <div className="p-4 space-y-2 animate-pulse">
               <div className="h-12 bg-slate-100 rounded" />
@@ -259,7 +259,7 @@ export function HappyCoinsTab({ session }: HappyCoinsTabProps) {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-blue-800">
+                      <span className="font-mono text-xs font-semibold text-blue-800 shrink-0">
                         {item.codigo}
                       </span>
                       <span className="text-sm font-medium text-slate-900 truncate">
@@ -283,7 +283,7 @@ export function HappyCoinsTab({ session }: HappyCoinsTabProps) {
         </div>
       </section>
 
-      <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6 sm:p-8 flex flex-col justify-between space-y-6">
+      <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-4 sm:p-6 flex flex-col justify-between space-y-5 min-w-0">
         {!selectedCustomer ? (
           <div className="my-auto py-16 text-center space-y-2">
             <Coins className="w-8 h-8 text-amber-500 mx-auto" aria-hidden="true" />

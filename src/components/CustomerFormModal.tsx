@@ -112,12 +112,12 @@ export function CustomerFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="customer-modal-title"
     >
-      <div className="bg-white border border-slate-200 rounded-lg max-w-2xl w-full p-6 space-y-5 my-8">
+      <div className="bg-white border border-slate-200 rounded-lg max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6 space-y-4 my-auto">
         <div className="flex items-center justify-between border-b border-slate-200 pb-4">
           <h2 id="customer-modal-title" className="font-display text-xl font-bold text-slate-900">
             {mode === 'create' ? 'Novo Cadastro de Cliente' : `Editar Cadastro · ${customer?.codigo}`}

@@ -186,11 +186,11 @@ export function CustomerLookupTab({
   const isMaster = session.role === 'master';
 
   return (
-    <div className="space-y-6">
-      <section className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-5">
+    <div className="space-y-4 sm:space-y-6 min-w-0">
+      <section className="bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <div className="space-y-1 min-w-0">
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Consulta por Código de Cadastro
             </h1>
             <p className="text-sm text-slate-600">
@@ -208,7 +208,7 @@ export function CustomerLookupTab({
         </div>
 
         <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3">
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <label htmlFor="codigo-cadastro" className="block text-sm font-medium text-slate-700 mb-1.5">
               Código de cadastro
             </label>

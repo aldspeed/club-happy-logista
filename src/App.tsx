@@ -23,12 +23,18 @@ export default function App() {
 
   async function tryEnterFullscreen() {
     if (manualExitRef.current || document.fullscreenElement) return;
-    const el = document.documentElement;
-    if (!el?.requestFullscreen) return;
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    if (!el) return;
     try {
-      await el.requestFullscreen();
+      if (typeof el.requestFullscreen === 'function') {
+        await el.requestFullscreen();
+      } else if (typeof el.webkitRequestFullscreen === 'function') {
+        await el.webkitRequestFullscreen();
+      }
     } catch {
-      // Browser security requires a user gesture before entering fullscreen
+      // Ignore browser gesture/iframe restriction
     }
   }
 
@@ -55,7 +61,7 @@ export default function App() {
       setIsFullscreen(active);
     }
 
-    function handleFirstInteraction() {
+    function handleUserActivation() {
       if (!manualExitRef.current && !document.fullscreenElement) {
         void tryEnterFullscreen();
       }
@@ -63,13 +69,17 @@ export default function App() {
 
     void tryEnterFullscreen();
     document.addEventListener('fullscreenchange', handleFullscreenChange);
-    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
-    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    window.addEventListener('click', handleUserActivation, { capture: true, passive: true });
+    window.addEventListener('touchend', handleUserActivation, { capture: true, passive: true });
+    window.addEventListener('keydown', handleUserActivation, { capture: true, passive: true });
 
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      window.removeEventListener('pointerdown', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
+      window.removeEventListener('click', handleUserActivation, { capture: true });
+      window.removeEventListener('touchend', handleUserActivation, { capture: true });
+      window.removeEventListener('keydown', handleUserActivation, { capture: true });
     };
   }, []);
 
@@ -77,7 +87,7 @@ export default function App() {
     try {
       if (!document.fullscreenElement) {
         manualExitRef.current = false;
-        await document.documentElement.requestFullscreen();
+        await tryEnterFullscreen();
       } else {
         manualExitRef.current = true;
         await document.exitFullscreen();
@@ -111,32 +121,34 @@ export default function App() {
           authReady={authReady}
           firebaseUser={firebaseUser}
           onLoginSuccess={handleLoginSuccess}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
         />
       ) : (
-        <div className="min-h-screen w-full bg-logo-canvas flex flex-col">
-          <header className="bg-[#041D56]/90 backdrop-blur-md border-b border-white/15">
-            <div className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-8">
+        <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-logo-canvas flex flex-col">
+          <header className="w-full bg-[#041D56]/90 backdrop-blur-md border-b border-white/15">
+            <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-6">
               <a
                 href="#consulta"
                 onClick={(e) => {
                   e.preventDefault();
                   setActiveTab('consulta');
                 }}
-                className="inline-flex items-center gap-3 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2.5 font-display text-base sm:text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
               >
                 <img
                   src="/assets/aistudio/Happy_shop_db9d0c11.jpg"
                   alt="Logo Happy Shop"
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-amber-400 shadow-sm shrink-0"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-amber-400 shadow-sm shrink-0"
                 />
                 <span>Happy Shop</span>
               </a>
 
-              <nav className="flex items-center gap-6 text-sm font-medium overflow-x-auto">
+              <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm font-medium overflow-x-auto min-w-0">
                 <button
                   type="button"
                   onClick={() => setActiveTab('consulta')}
-                  className={`py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTab === 'consulta'
                       ? 'border-amber-400 text-white'
                       : 'border-transparent text-slate-300 hover:text-white'
@@ -147,7 +159,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('moedas')}
-                  className={`py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTab === 'moedas'
                       ? 'border-amber-400 text-white'
                       : 'border-transparent text-slate-300 hover:text-white'
@@ -158,7 +170,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('clientes')}
-                  className={`py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     activeTab === 'clientes'
                       ? 'border-amber-400 text-white'
                       : 'border-transparent text-slate-300 hover:text-white'
@@ -170,7 +182,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('acessos')}
-                    className={`py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       activeTab === 'acessos'
                         ? 'border-amber-400 text-white'
                         : 'border-transparent text-slate-300 hover:text-white'
@@ -185,7 +197,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogoutOperator}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#041D56] bg-amber-400 rounded-md hover:bg-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 text-xs font-semibold text-[#041D56] bg-amber-400 rounded-md hover:bg-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Sair</span>
@@ -194,10 +206,10 @@ export default function App() {
             </div>
           </header>
 
-          <main className="flex-1 w-full px-4 sm:px-8 lg:px-10 py-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-200">
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
+          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="truncate">
                   Operador: <strong className="font-semibold text-white">{session.displayName}</strong>{' '}
                   · {session.role === 'master' ? 'Master' : 'Loja'}
                 </span>
@@ -210,7 +222,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleToggleFullscreen()}
-                className="min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-white bg-white/10 hover:bg-white/20 border border-white/20 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isFullscreen ? (
                   <>

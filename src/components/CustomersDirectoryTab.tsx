@@ -78,10 +78,10 @@ export function CustomersDirectoryTab({ onSelectCustomerCode }: CustomersDirecto
   });
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg p-6 sm:p-8 space-y-6">
+    <div className="bg-white border border-slate-200 rounded-lg p-4 sm:p-6 space-y-5 min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+        <div className="space-y-1 min-w-0">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Clientes Cadastrados
           </h1>
           <p className="text-sm text-slate-600">
