@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { LogOut, Maximize2, Minimize2 } from 'lucide-react';
 import { auth } from './firebase';
@@ -20,6 +20,8 @@ export default function App() {
   const [preselectedCode, setPreselectedCode] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const manualExitRef = useRef(false);
+  const swipeStartRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
+  const tabRefs = useRef<Partial<Record<WorkspaceTab, HTMLButtonElement | null>>>({});
 
   async function tryEnterFullscreen() {
     if (manualExitRef.current || document.fullscreenElement) return;
@@ -114,6 +116,71 @@ export default function App() {
     setActiveTab('consulta');
   }
 
+  useEffect(() => {
+    const activeBtn = tabRefs.current[activeTab];
+    activeBtn?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [activeTab]);
+
+  function shouldIgnoreSwipeTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      return true;
+    }
+    let current: HTMLElement | null = target;
+    while (current && current !== document.body) {
+      const style = window.getComputedStyle(current);
+      if (
+        (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+        current.scrollWidth > current.clientWidth + 4
+      ) {
+        return true;
+      }
+      current = current.parentElement;
+    }
+    return false;
+  }
+
+  function handleTouchStart(e: TouchEvent<HTMLElement>) {
+    if (e.touches.length !== 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const touch = e.touches[0];
+    swipeStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      ignored: shouldIgnoreSwipeTarget(e.target),
+    };
+  }
+
+  function handleTouchEnd(e: TouchEvent<HTMLElement>) {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || start.ignored || e.changedTouches.length !== 1 || !session) return;
+
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+
+    if (Math.abs(deltaX) < 55 || Math.abs(deltaX) < Math.abs(deltaY) * 1.4) {
+      return;
+    }
+
+    const tabs: WorkspaceTab[] =
+      session.role === 'master'
+        ? ['consulta', 'moedas', 'clientes', 'acessos']
+        : ['consulta', 'moedas', 'clientes'];
+    const currentIndex = tabs.indexOf(activeTab);
+    if (currentIndex === -1) return;
+
+    if (deltaX < 0 && currentIndex < tabs.length - 1) {
+      setActiveTab(tabs[currentIndex + 1]);
+    } else if (deltaX > 0 && currentIndex > 0) {
+      setActiveTab(tabs[currentIndex - 1]);
+    }
+  }
+
   return (
     <ErrorBoundary>
       {!session || !firebaseUser ? (
@@ -146,6 +213,9 @@ export default function App() {
 
               <nav className="flex items-center gap-4 sm:gap-6 text-xs sm:text-sm font-medium overflow-x-auto min-w-0">
                 <button
+                  ref={(el) => {
+                    tabRefs.current.consulta = el;
+                  }}
                   type="button"
                   onClick={() => setActiveTab('consulta')}
                   className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -157,6 +227,9 @@ export default function App() {
                   Consulta
                 </button>
                 <button
+                  ref={(el) => {
+                    tabRefs.current.moedas = el;
+                  }}
                   type="button"
                   onClick={() => setActiveTab('moedas')}
                   className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -168,6 +241,9 @@ export default function App() {
                   Moedas Happy
                 </button>
                 <button
+                  ref={(el) => {
+                    tabRefs.current.clientes = el;
+                  }}
                   type="button"
                   onClick={() => setActiveTab('clientes')}
                   className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -180,6 +256,9 @@ export default function App() {
                 </button>
                 {session.role === 'master' && (
                   <button
+                    ref={(el) => {
+                      tabRefs.current.acessos = el;
+                    }}
                     type="button"
                     onClick={() => setActiveTab('acessos')}
                     className={`py-4 sm:py-5 border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -206,7 +285,14 @@ export default function App() {
             </div>
           </header>
 
-          <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4 min-w-0">
+          <main
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => {
+              swipeStartRef.current = null;
+            }}
+            className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 space-y-4 min-w-0 touch-pan-y"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-200">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="truncate">
